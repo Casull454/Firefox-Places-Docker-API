@@ -1,0 +1,253 @@
+
+
+*********************************************************************************
+Here is a first example of how to traverse the folder heirarchy
+
+So with random item_id=74632, find all corresponding moz_bookmarks:
+
+select * from moz_bookmarks where id=74632
+
+Yields this:
+"74632","1","16601","74406","1","Page Header",,,"1315333640000000","1325907640313000","wOpDNvcOENfG"
+
+The moz_bookmarks parent is 74406. Select this record:
+"74406","2",,"71204","15","Proliferation of Guns",,,"1325826689000000","1325907602899000","XgwV7XGQWr7c"
+
+
+The parent of "Proliferation of Guns" (74406) is 71204 ("Hope and Change")
+"71204","2",,"169","5","Hope and Change",,,"1324341269000000","1325907603831000","wyhimoHxyBhy"
+
+Also
+
+select * from moz_bookmarks where parent=74406    ("Proliferation of Guns")
+
+selects all children of folder "Proliferation of Guns"
+
+Recursive folders, from top:
+
+  Note all folders are of "type" 2.
+  Top level Parent is "id" 1 with "parent" = 0
+
+1) SELECT id FROM moz_bookmarks where parent=0 (set id to 1)
+
+2) SELECT id from moz_bookmarks where parent=2 and title="Bookmarks Menu"
+
+*********************************************************************************
+
+Subfolders of Top Level Political:
+
+  Simple:
+     SELECT * from moz_bookmarks where type="2" and parent="88"
+	 
+  Better:
+     SELECT * from moz_bookmarks where type="2" and parent=(select id from moz_bookmarks where type="2" and title="Political")
+  
+     Use this when adding feature to program to allow user selection of initial folder for generation.
+
+Getting Folder content text:
+
+SELECT content from moz_items_annos where item_id=255 and anno_attribute_id=1
+	 
+	 
+
+Get content of each subfolder
+  This will get images and text (for alt text?) from folder content:
+Get subfolders:  
+  SELECT id from moz_bookmarks where type="2" and parent=88
+Iterate (X) through id's:
+  SELECT content from moz_items_annos where item_id=X and anno_attribute_id=1
+	 
+Parse the content, looking for "Image1:" or "Image2:" or "Title:" and strip out image file name and alt text.	 
+	 
+	 
+
+*********************************************************************************
+Get set of bookmarks tagged with multiple parents (tags)
+
+Starting off:
+  Run this and sort by url. Observe multiple parents per bookmark id:
+  
+SELECT b.id, b.parent, h.url
+FROM moz_places h
+JOIN moz_bookmarks b ON h.id = b.fk
+
+  You can see that the same url has multiple entries in moz_bookmarks, but with different parents.
+
+
+  This just returns anything tagged with "sex' OR "democrat":
+  
+SELECT b.id, b.parent, h.url
+FROM moz_places h
+JOIN moz_bookmarks b ON h.id = b.fk
+WHERE b.parent in (32855,32853)
+
+From http://s124.codeinspot.com/q/1823033:
+
+SELECT * from moz_bookmarks b
+    join moz_bookmarks l1 on b.fk = l1.fk and b.id <> l1.id
+    join moz_bookmarks t1 on l1.parent = t1.id and  t1.parent = 4 and upper(t1.title) = upper('sex')
+    join moz_bookmarks l2 on b.fk = l2.fk and b.id <> l2.id
+    join moz_bookmarks t2 on l2.parent = t2.id and  t2.parent = 4 and upper(t2.title) = upper('democrat')
+where b.title is not null and b.type = 1
+
+SELECT * from moz_bookmarks b
+    join moz_bookmarks l1 on b.fk = l1.fk and b.id <> l1.id
+    join moz_bookmarks t1 on l1.parent = t1.id and  t1.parent = 4 and upper(t1.title) = upper('sex')
+    join moz_bookmarks l2 on b.fk = l2.fk and b.id <> l2.id
+    join moz_bookmarks t2 on l2.parent = t2.id and  t2.parent = 4 and upper(t2.title) = upper('democrat')
+    join moz_bookmarks l3 on b.fk = l3.fk and b.id <> l3.id
+    join moz_bookmarks t3 on l3.parent = t3.id and  t3.parent = 4 and upper(t3.title) = upper('hypocrisy')
+where b.title is not null and b.type = 1
+
+  Status: Can hard-code a search based on multiple tags. Need to learn how to get result looping
+              through a list.
+ *********************************************************************************
+
+
+
+******************************
+*** Utilities
+******************************
+
+*********************************************************************************
+Get all the tags associated with a single entry in moz_places
+  select parent from moz_bookmarks b where (b.title is not null) and b.type = 1 and b.fk = 179774
+*********************************************************************************
+
+*********************************************************************************
+Get all tag names for a given entry 179774 in moz_places:
+   select title from moz_bookmarks where id in (SELECT parent from moz_bookmarks where fk=179774 and title is null)
+*********************************************************************************
+
+*********************************************************************************
+Get all parent folders for a given entry 179774 in moz_places:
+select * from moz_bookmarks where id in (select parent from moz_bookmarks b where (b.title is not null) and b.type = 1 and b.fk = 179774)
+*********************************************************************************
+
+*********************************************************************************
+Get id from moz_places corresponding to the given bookmark id 83393
+select id from moz_places h where h.id in (select fk from moz_bookmarks where id=83393)
+*********************************************************************************
+
+*********************************************************************************
+Tags: Get list of all tags
+  SELECT title from moz_bookmarks where parent=4
+*********************************************************************************
+*********************************************************************************
+Tags: Get the id of the moz_bookmarks tags record with title "sex":
+SELECT id from moz_bookmarks where parent=4 and title='sex'
+*********************************************************************************
+*********************************************************************************
+Tags: Select all moz_bookmarks tagged with "sex":
+SELECT * from moz_bookmarks where parent=(SELECT id from moz_bookmarks where parent=4 and title='sex')
+*********************************************************************************
+*********************************************************************************
+Tags: Get records corresponding to single tag from moz_places:
+SELECT * from moz_places where id in (SELECT fk from moz_bookmarks where parent=(SELECT id from moz_bookmarks where parent=4 and title='sex'))
+*********************************************************************************
+*********************************************************************************
+Tags: Get all tag names corresponding to single entry in moz_bookmarks:
+select title from moz_bookmarks where id in (SELECT parent from moz_bookmarks where fk=(select id from moz_places h where h.id in (select fk from moz_bookmarks where id=83393)) and title is null)
+*********************************************************************************
+
+*********************************************************************************
+Description Text: for given bookmark id 24573 (moz_items_annos.content):
+   Newer SQLite / Win 7:
+SELECT content FROM moz_items_annos where item_id=24573 and anno_attribute_id=1
+   Older SQLite / Win XP:
+SELECT content FROM moz_items_annos where item_id=24573 and anno_attribute_id=2
+
+*********************************************************************************
+
+*********************************************************************************
+*********************************************************************************
+Presentation
+
+SELECT b.id, b.parent, h.title, h.url
+FROM moz_places h
+JOIN moz_bookmarks b ON h.id = b.fk
+WHERE b.parent in (32855,32853)
+
+
+**********************************************************************
+This may be useless but it shows that with the final join, can select all moz_bookmarks
+based on having selected a moz_places record based on an original moz_bookmark:
+SELECT h.title,a.content, q.id
+FROM moz_items_annos a
+JOIN moz_bookmarks b ON  b.id = a.item_id
+JOIN moz_places h ON h.id = b.fk
+JOIN moz_bookmarks q on q.fk=h.id
+
+
+This report might be personally useful. For every tagged moz_bookmark record, it shows a
+moz_bookmark id/tag pair and all other moz_bookmark record ids that are related to the same
+parent bookmark in moz_places:
+
+SELECT b.id, z.title, h.title, q.id
+FROM moz_bookmarks b
+JOIN moz_places h ON h.id = b.fk
+JOIN moz_bookmarks q ON q.fk=h.id
+JOIN moz_bookmarks z ON z.id= b.parent
+WHERE b.parent in (SELECT id from moz_bookmarks where parent = 4) and h.title is not null and q.id <> b.id
+ORDER by b.id
+
+
+Change the Parent to <> 4 to get folders.
+
+
+**********************************************************************'
+
+Find moz_items_annos containing "brazile":
+
+SELECT content from moz_items_annos where content like '%brazile%'
+
+
+Find latest visited moz_places entries:
+select * from moz_historyvisits ORDER BY visit_date DESC
+Last visited in moz_places
+select place_id from moz_historyvisits ORDER BY visit_date DESC LIMIT 1
+
+
+
+
+SELECT * from moz_bookmarks b
+    inner join moz_bookmarks t1 on b.parent = t1.id and  t1.parent = 4 and upper(t1.title) IN (upper('democrat'),upper('sex'))
+	
+SELECT * from moz_bookmarks b where b.parent = (SELECT id from moz_bookmarks t WHERE t.parent = 4 and t.title IN ('sex'))
+SELECT * from moz_bookmarks b where b.parent IN (SELECT id from moz_bookmarks t WHERE t.parent = 4 and t.title IN('sex','democrat','degeneracy'))
+
+
+// Get list of IDs for given set of tag titles (names):
+WITH Tags AS (SELECT id from moz_bookmarks t WHERE t.parent = 4 and t.title IN('sex','democrat','degeneracy')) SELECT id FROM Tags
+// Get list of moz_places having three tag IDs in common:
+SELECT fk FROM moz_bookmarks where parent=141 intersect SELECT fk FROM moz_bookmarks where parent=186 intersect SELECT fk FROM moz_bookmarks where parent=188
+
+
+
+WITH RECURSIVE
+cnt(x) AS (
+ SELECT id from moz_bookmarks t WHERE t.parent = 4 and t.title IN('sex','democrat','degeneracy')
+ UNION ALL
+ SELECT id FROM cnt INNER JOIN moz_bookmarks q ON q.parent = id
+  LIMIT 100
+)
+SELECT * FROM cnt;
+
+
+
+
+
+
+------------------------------
+
+WITH Tags AS (SELECT id from moz_bookmarks t WHERE t.parent = 4 and t.title IN('funny','democrat','degeneracy')) SELECT id FROM Tags
+
+All bookmarks related to sex (141)
+select * from moz_bookmarks where parent = 141
+
+SELECT fk FROM moz_bookmarks where parent=141 intersect SELECT fk FROM moz_bookmarks where parent=188
+
+
+
+
+
